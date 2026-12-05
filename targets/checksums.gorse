@@ -1,0 +1,49 @@
+// Records with nested checksums. The whole message carries a CRC-32 in its
+// last four bytes, and every record carries a CRC-32 of its own payload.
+// Layout: "NC" count { len payload crc32(payload) }* crc32(all before).
+fn record(input, pos, len, index) {
+    if index != 2 {
+        return 0;
+    }
+    // Only the third record carries a tag table.
+    if len >= 6 && slice(input, pos, 4) == "deep" {
+        // Planted bug: the tag byte is trusted as an index.
+        let tags = bytes(4);
+        tags[input[pos + 4] - 'a'] = input[pos + 5];
+        return 2;
+    }
+    return 1;
+}
+
+fn main(input) {
+    let n = len(input);
+    if n < 8 {
+        return 0;
+    }
+    if u16le(input, 0) != 0x434E {
+        return 0;
+    }
+    let body = n - 4;
+    if crc32(input, 0, body) != u32le(input, body) {
+        return 1;
+    }
+    let count = input[2];
+    let pos = 3;
+    let i = 0;
+    while i < count {
+        if pos + 1 > body {
+            return 2;
+        }
+        let l = input[pos];
+        if pos + 1 + l + 4 > body {
+            return 3;
+        }
+        if crc32(input, pos + 1, l) != u32le(input, pos + 1 + l) {
+            return 4;
+        }
+        record(input, pos + 1, l, i);
+        pos = pos + 1 + l + 4;
+        i = i + 1;
+    }
+    return 5;
+}

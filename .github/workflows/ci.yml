@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.94.0
+        run: rustup toolchain install 1.94.0 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --lib --target wasm32-unknown-unknown -- -D warnings
+      - name: Tests with overflow checks
+        run: cargo test
+      - run: cargo test --release
+      - name: Planted bugs are caught
+        run: sh scripts/planted-bugs.sh
+      - name: Command line smoke test
+        run: |
+          cargo run --release -- run maze --seed 1 --workers 2 --execs 200000 --first-crash --corpus "$RUNNER_TEMP/corpus" | tee "$RUNNER_TEMP/out.txt"
+          grep -q "assertion failed" "$RUNNER_TEMP/out.txt"
+          cargo run --release -- cmin maze "$RUNNER_TEMP/corpus" -o "$RUNNER_TEMP/min"
+          cargo run --release -- show-coverage maze "$RUNNER_TEMP/min" | tail -n 1
+      - run: sh scripts/build-web.sh
+        env:
+          CARGO_TARGET_DIR: target

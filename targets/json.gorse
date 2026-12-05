@@ -1,0 +1,155 @@
+// A small JSON parser. Values: objects, arrays, strings, integers, true,
+// false, null. Object keys are copied into a fixed 16-byte buffer.
+// Every function returns the position after what it parsed, or -1.
+fn ws(s, p) {
+    while p < len(s) && (s[p] == ' ' || s[p] == '\n' || s[p] == '\t') {
+        p = p + 1;
+    }
+    return p;
+}
+
+fn string(s, p, keep) {
+    // s[p] is the opening quote.
+    let buf = bytes(16);
+    let k = 0;
+    p = p + 1;
+    while p < len(s) && s[p] != '"' {
+        let c = s[p];
+        if c == '\\' {
+            p = p + 1;
+            if p >= len(s) {
+                return -1;
+            }
+            c = s[p];
+            if c == 'n' {
+                c = '\n';
+            } else if c != '"' && c != '\\' && c != '/' {
+                return -1;
+            }
+        }
+        if keep {
+            // Planted off-by-one: should be k >= 16.
+            if k > 16 {
+                return -1;
+            }
+            buf[k] = c;
+            k = k + 1;
+        }
+        p = p + 1;
+    }
+    if p >= len(s) {
+        return -1;
+    }
+    return p + 1;
+}
+
+fn number(s, p) {
+    if s[p] == '-' {
+        p = p + 1;
+    }
+    let start = p;
+    let v = 0;
+    while p < len(s) && s[p] >= '0' && s[p] <= '9' && p - start < 15 {
+        v = v * 10 + (s[p] - '0');
+        p = p + 1;
+    }
+    if p == start {
+        return -1;
+    }
+    return p;
+}
+
+fn word(s, p, w) {
+    if p + len(w) <= len(s) && slice(s, p, len(w)) == w {
+        return p + len(w);
+    }
+    return -1;
+}
+
+fn value(s, p, depth) {
+    if depth > 20 {
+        return -1;
+    }
+    p = ws(s, p);
+    if p >= len(s) {
+        return -1;
+    }
+    let c = s[p];
+    if c == '{' {
+        p = ws(s, p + 1);
+        if p < len(s) && s[p] == '}' {
+            return p + 1;
+        }
+        while p < len(s) {
+            if s[p] != '"' {
+                return -1;
+            }
+            p = string(s, p, depth > 0);
+            if p < 0 {
+                return -1;
+            }
+            p = ws(s, p);
+            if p >= len(s) || s[p] != ':' {
+                return -1;
+            }
+            p = value(s, p + 1, depth + 1);
+            if p < 0 {
+                return -1;
+            }
+            p = ws(s, p);
+            if p < len(s) && s[p] == ',' {
+                p = ws(s, p + 1);
+            } else if p < len(s) && s[p] == '}' {
+                return p + 1;
+            } else {
+                return -1;
+            }
+        }
+        return -1;
+    }
+    if c == '[' {
+        p = ws(s, p + 1);
+        if p < len(s) && s[p] == ']' {
+            return p + 1;
+        }
+        while p < len(s) {
+            p = value(s, p, depth + 1);
+            if p < 0 {
+                return -1;
+            }
+            p = ws(s, p);
+            if p < len(s) && s[p] == ',' {
+                p = p + 1;
+            } else if p < len(s) && s[p] == ']' {
+                return p + 1;
+            } else {
+                return -1;
+            }
+        }
+        return -1;
+    }
+    if c == '"' {
+        return string(s, p, 0);
+    }
+    if c == 't' {
+        return word(s, p, "true");
+    }
+    if c == 'f' {
+        return word(s, p, "false");
+    }
+    if c == 'n' {
+        return word(s, p, "null");
+    }
+    return number(s, p);
+}
+
+fn main(input) {
+    let end = value(input, 0, 0);
+    if end < 0 {
+        return 0;
+    }
+    if ws(input, end) != len(input) {
+        return 0;
+    }
+    return 1;
+}

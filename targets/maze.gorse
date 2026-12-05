@@ -1,0 +1,26 @@
+// A maze of magic numbers. Each gate wants one exact value; only the last
+// room holds the bug. Byte-level mutation alone almost never opens a 32-bit
+// gate, which is what comparison logging is for.
+fn main(input) {
+    if len(input) < 16 {
+        return 0;
+    }
+    if u32le(input, 0) == 0x6B6E6F47 {
+        if u16be(input, 4) == 0xBEEF {
+            if input[6] == 'Z' {
+                if u32be(input, 8) == 1337421 {
+                    if u16le(input, 12) == 0x7A11 {
+                        let key = input[14] * 256 + input[15];
+                        assert(key != 0x4299);
+                        return 5;
+                    }
+                    return 4;
+                }
+                return 3;
+            }
+            return 2;
+        }
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,21 @@
+[package]
+name = "gorsefuzz"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "MIT"
+description = "A coverage-guided fuzzer for a small instrumented language, with CmpLog, input-to-state and Entropic scheduling"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "gorsefuzz"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+
+[profile.test]
+opt-level = 2

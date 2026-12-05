@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gorsefuzz: a coverage-guided fuzzer in the browser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Gorsefuzz</h1>
+  <p>A coverage-guided fuzzer, compiled to WebAssembly, attacking small programs written in its own instrumented language. One deterministic worker runs here; the same seed always finds the same bug at the same execution.</p>
+</header>
+<main>
+  <section class="panel controls" aria-label="Campaign settings">
+    <label>Target <select id="target" aria-label="Target"></select></label>
+    <label>Schedule <select id="schedule" aria-label="Schedule">
+      <option value="0">fast</option><option value="1">explore</option><option value="2">entropic</option>
+    </select></label>
+    <label>Seed <input id="seed" type="number" min="0" max="4294967295" value="1" aria-label="Seed"></label>
+    <div class="checks">
+      <label><input id="cmplog" type="checkbox" checked> CmpLog</label>
+      <label><input id="dict" type="checkbox" checked> Dictionary</label>
+      <label><input id="bypass" type="checkbox"> Checksum bypass</label>
+      <label><input id="stop" type="checkbox" checked> Stop at first bug</label>
+    </div>
+    <div class="buttons">
+      <button id="run" type="button">Start</button>
+      <button id="reset" type="button">Reset</button>
+    </div>
+  </section>
+  <section class="panel stats" aria-label="Statistics">
+    <div><span id="s-execs">0</span><small>executions</small></div>
+    <div><span id="s-rate">0</span><small>execs/s</small></div>
+    <div><span id="s-corpus">0</span><small>corpus</small></div>
+    <div><span id="s-edges">0</span><small>edges</small></div>
+    <div><span id="s-blocks">0</span><small>blocks hit</small></div>
+    <div><span id="s-crashes">0</span><small>bugs</small></div>
+  </section>
+  <section class="panel charts" aria-label="Charts">
+    <figure><figcaption>Corpus size and edges over executions</figcaption><canvas id="c-corpus" height="160"></canvas></figure>
+    <figure><figcaption>Executions per second over time</figcaption><canvas id="c-rate" height="160"></canvas></figure>
+  </section>
+  <section class="panel" aria-label="Crashes">
+    <h2>Bugs found</h2>
+    <div id="crashes"><p class="muted">None yet.</p></div>
+  </section>
+  <section class="panel" aria-label="Coverage heat map">
+    <h2>Coverage heat map</h2>
+    <p class="muted">Each line is shaded by how many corpus entries executed its blocks (log scale). Grey dashes mark instrumented lines nothing has reached.</p>
+    <ol id="source" class="source"></ol>
+  </section>
+</main>
+<footer><p>Source, benchmarks and command-line fuzzer: <a href="https://github.com/VideoGameOutlaw/gorsefuzz">github.com/VideoGameOutlaw/gorsefuzz</a></p></footer>
+<script src="app.js"></script>
+</body>
+</html>

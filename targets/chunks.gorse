@@ -1,0 +1,57 @@
+// A PNG-like container: an 8-byte signature, then chunks of
+// [length u32be][type 4 bytes][data][crc32(type and data) u32be].
+// HEAD must come first; PALT holds RGB palette entries.
+fn chunk_crc_ok(input, pos, l) {
+    return crc32(input, pos + 4, l + 4) == u32be(input, pos + 8 + l);
+}
+
+fn main(input) {
+    let n = len(input);
+    if n < 8 || slice(input, 0, 8) != "\x89GZF\r\n\x1a\n" {
+        return 0;
+    }
+    let pos = 8;
+    let seen_head = 0;
+    let palette = bytes(48);
+    while pos + 12 <= n {
+        let l = u32be(input, pos);
+        if l > n - pos - 12 {
+            return 1;
+        }
+        let kind = slice(input, pos + 4, 4);
+        if kind == "HEAD" {
+            if l != 8 || !chunk_crc_ok(input, pos, l) {
+                return 2;
+            }
+            let w = u32be(input, pos + 8);
+            let h = u32be(input, pos + 12);
+            if w == 0 || h == 0 || w > 4096 || h > 4096 {
+                return 3;
+            }
+            seen_head = 1;
+        } else if kind == "PALT" {
+            if seen_head == 0 || l % 3 != 0 || !chunk_crc_ok(input, pos, l) {
+                return 4;
+            }
+            // Planted bug: the entry count is never checked against 16.
+            let count = l / 3;
+            let i = 0;
+            while i < count {
+                palette[i * 3] = input[pos + 8 + i * 3];
+                palette[i * 3 + 1] = input[pos + 9 + i * 3];
+                palette[i * 3 + 2] = input[pos + 10 + i * 3];
+                i = i + 1;
+            }
+        } else if kind == "DATA" {
+            if seen_head == 0 || !chunk_crc_ok(input, pos, l) {
+                return 5;
+            }
+        } else if kind == "TAIL" {
+            return 6;
+        } else {
+            return 7;
+        }
+        pos = pos + 12 + l;
+    }
+    return 8;
+}

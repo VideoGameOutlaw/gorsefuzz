@@ -1,0 +1,43 @@
+// LAVA-style injected bugs: four independent triggers in otherwise boring
+// code. Each one corrupts a different operation when a guard value appears.
+fn checksum(input, from, to) {
+    let s = 0;
+    let i = from;
+    while i < to && i < len(input) {
+        s = (s * 31 + input[i]) % 65521;
+        i = i + 1;
+    }
+    return s;
+}
+
+fn main(input) {
+    let n = len(input);
+    if n < 20 {
+        return 0;
+    }
+    let table = bytes(64);
+    let s = checksum(input, 0, n);
+    // Bug A: a 32-bit guard copied straight from the input.
+    if u32le(input, 0) == 0x4C415641 {
+        assert(s < 0);
+    }
+    // Bug B: a 16-bit guard plus one byte selects an out-of-range index.
+    let idx = input[11] % 64;
+    if u16be(input, 8) == 0x1F2E && input[10] == 0x7F {
+        idx = idx + 64;
+    }
+    let t = table[idx];
+    // Bug C: the guard is a transformed input value, so it is not stored
+    // in the input verbatim.
+    let v = u32le(input, 12);
+    if (v ^ 0x5A5A5A5A) == 0x00C0FFEE {
+        let big = v * 0x7FFFFFFFFFFF;
+        t = t + big % 2;
+    }
+    // Bug D: two equal bytes and a marker give a zero divisor.
+    if input[18] == 'L' {
+        let d = input[16] - input[17];
+        t = t + 1000 / d;
+    }
+    return t;
+}
